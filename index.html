@@ -1355,7 +1355,7 @@ async function openAdminPublisher() {
 
   const enteredHash = await sha256Hex(entered.trim());
   if (enteredHash !== ADMIN_PASSCODE_HASH) {
-    alert('Len=' + entered.trim().length + ' Got=' + enteredHash.slice(0, 8));
+    alert('Access denied.');
     return;
   }
 switchRole('admin');
