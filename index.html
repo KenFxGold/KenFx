@@ -1339,7 +1339,7 @@
       setInterval(() => fetchLiveGoldPrice(false), LIVE_API_CONFIG.pollIntervalMs);
       setInterval(updateUtcClock, 1000);
     };
-    const ADMIN_PASSCODE_HASH = 'b192cc8abcff4042d28b2b8ebff95158daa0c08c3456e1d19374438e8420ea22';
+    const ADMIN_PASSCODE_HASH = '15e9e7e93cde5881122dd1c9b3cfcdf403558792353998a078407093ae25c40b';
 
 async function sha256Hex(text) {
   const data = new TextEncoder().encode(text);
@@ -1358,8 +1358,8 @@ async function openAdminPublisher() {
     alert('Access denied.');
     return;
   }
-
-  document.getElementById('adminPublisherPanel')?.classList.remove('hidden');
+switchRole('admin');
+ document.getElementById('adminPublisherPanel')?.classList.remove('hidden');
 }
   </script>
 </body>
