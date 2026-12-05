@@ -1339,7 +1339,7 @@
       setInterval(() => fetchLiveGoldPrice(false), LIVE_API_CONFIG.pollIntervalMs);
       setInterval(updateUtcClock, 1000);
     };
-    const ADMIN_PASSCODE_HASH = ' 451d14da1141e9830bba730916a13f1b84d5dd77bfedc08946989be02fd057ff';
+    const ADMIN_PASSCODE_HASH = '451d14da1141e9830bba730916a13f1b84d5dd77bfedc08946989be02fd057ff';
 
 async function sha256Hex(text) {
   const data = new TextEncoder().encode(text);
