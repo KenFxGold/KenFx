@@ -276,7 +276,7 @@
           Performance & History
         </button>
 
-        <button onclick="switchTab('admin')" id="tabBtnAdmin" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-obsidian-900 shrink-0">
+        <button onclick="switchTab('admin')" id="tabBtnAdmin" class="hidden items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-obsidian-900 shrink-0">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           Post New Signal (Admin)
         </button>
@@ -795,6 +795,11 @@
       const mTrader = document.getElementById('mobileRoleTrader');
       const mAdmin = document.getElementById('mobileRoleAdmin');
       const adminHint = document.getElementById('adminModeHint');
+      const postSignalTab = document.getElementById('tabBtnAdmin');
+
+      if (postSignalTab) {
+        postSignalTab.classList.toggle('hidden', !isAdminMode);
+      }
 
       if (isAdminMode) {
         dAdmin.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-all bg-amber-500 text-obsidian-950 shadow-md';
@@ -830,12 +835,14 @@
       };
 
       Object.keys(views).forEach(key => {
-        if (key === tabName) {
+        const isActiveTab = key === tabName;
+        const hiddenClass = key === 'admin' && !isAdminMode ? 'hidden ' : '';
+        if (isActiveTab) {
           views[key].classList.remove('hidden');
-          buttons[key].className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-obsidian-800 text-amber-400 border border-amber-500/30 shrink-0';
+          buttons[key].className = `${hiddenClass}flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-obsidian-800 text-amber-400 border border-amber-500/30 shrink-0`;
         } else {
           views[key].classList.add('hidden');
-          buttons[key].className = 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-obsidian-900 shrink-0';
+          buttons[key].className = `${hiddenClass}flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all text-slate-400 hover:text-white hover:bg-obsidian-900 shrink-0`;
         }
       });
 
@@ -953,9 +960,11 @@
                   Reset Filter
                 </button>
               ` : ''}
-              <button onclick="switchTab('admin')" class="px-4 py-2 rounded-xl bg-amber-500/15 text-amber-400 text-xs font-semibold hover:bg-amber-500/25 transition">
-                Post First Signal
-              </button>
+              ${isAdminMode ? `
+                <button onclick="switchTab('admin')" class="px-4 py-2 rounded-xl bg-amber-500/15 text-amber-400 text-xs font-semibold hover:bg-amber-500/25 transition">
+                  Post First Signal
+                </button>
+              ` : ''}
             </div>
           </div>
         `;
@@ -1073,27 +1082,29 @@
                 </button>
               </div>
 
-              <div class="pt-2 border-t border-slate-800/50">
-                <div class="flex items-center justify-between mb-1.5">
-                  <span class="text-[10px] font-bold uppercase tracking-wider ${isAdminMode ? 'text-amber-400' : 'text-slate-500'}">
-                    ${isAdminMode ? 'Admin Trade Management:' : 'Trade Outcome Controls:'}
-                  </span>
+              ${isAdminMode ? `
+                <div class="pt-2 border-t border-slate-800/50">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                      Admin Trade Management:
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="updateSignalStatus('${sig.id}', 'TP1 HIT')" class="py-1.5 px-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold transition">
+                      TP1 Hit
+                    </button>
+                    <button onclick="updateSignalStatus('${sig.id}', 'TP2 HIT')" class="py-1.5 px-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold transition">
+                      TP2 Hit
+                    </button>
+                    <button onclick="updateSignalStatus('${sig.id}', 'SL HIT')" class="py-1.5 px-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 text-[10px] font-bold transition">
+                      SL Hit
+                    </button>
+                    <button onclick="updateSignalStatus('${sig.id}', 'BREAKEVEN')" class="py-1.5 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold transition">
+                      Close BE
+                    </button>
+                  </div>
                 </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                  <button onclick="updateSignalStatus('${sig.id}', 'TP1 HIT')" class="py-1.5 px-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold transition">
-                    TP1 Hit
-                  </button>
-                  <button onclick="updateSignalStatus('${sig.id}', 'TP2 HIT')" class="py-1.5 px-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold transition">
-                    TP2 Hit
-                  </button>
-                  <button onclick="updateSignalStatus('${sig.id}', 'SL HIT')" class="py-1.5 px-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 text-[10px] font-bold transition">
-                    SL Hit
-                  </button>
-                  <button onclick="updateSignalStatus('${sig.id}', 'BREAKEVEN')" class="py-1.5 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[10px] font-bold transition">
-                    Close BE
-                  </button>
-                </div>
-              </div>
+              ` : ''}
             </div>
           </article>
         `;
@@ -1265,6 +1276,10 @@
 
     function handlePublishSignal(event) {
       event.preventDefault();
+      if (!isAdminMode) {
+        openAdminPublisher();
+        return;
+      }
       const dir = document.getElementById('formDirection').value;
       const tf = document.getElementById('formTimeframe').value;
       const confidence = document.getElementById('formConfidence').value;
@@ -1358,7 +1373,7 @@ async function openAdminPublisher() {
     alert('Access denied.');
     return;
   }
-switchRole('admin');
+  switchRole('admin');
 }
   </script>
 </body>
