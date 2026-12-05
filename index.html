@@ -1339,7 +1339,7 @@
       setInterval(() => fetchLiveGoldPrice(false), LIVE_API_CONFIG.pollIntervalMs);
       setInterval(updateUtcClock, 1000);
     };
-    const ADMIN_PASSCODE_HASH = 'd0b3ea198336e59d0d01bd568732a549a5d1fcc166710fc6ae3b9b8b45ce721a';
+    const ADMIN_PASSCODE_HASH = ' 451d14da1141e9830bba730916a13f1b84d5dd77bfedc08946989be02fd057ff';
 
 async function sha256Hex(text) {
   const data = new TextEncoder().encode(text);
@@ -1355,7 +1355,7 @@ async function openAdminPublisher() {
 
   const enteredHash = await sha256Hex(entered.trim());
   if (enteredHash !== ADMIN_PASSCODE_HASH) {
-    alert(`Typed: ${entered}\nGot: ${enteredHash}\nExpected: ${ADMIN_PASSCODE_HASH}`);
+    alert('Access denied.');
     return;
   }
 switchRole('admin');
