@@ -288,6 +288,10 @@
           <i data-lucide="bell" class="w-3.5 h-3.5"></i>
           Enable Alerts
         </button>
+        <button onclick="enableAppNotifications()" id="enableAlertsBtn" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Enable KEN XAUUSD notifications">
+          <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+          Enable Alerts
+        </button>
         <button onclick="fetchLiveGoldPrice(true)" class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Fetch latest XAU/USD price now">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           Refresh Price
@@ -532,22 +536,17 @@
     // =========================================================================
     // LIVE XAU/USD MARKET DATA CONFIG (FREE NO-KEY ENDPOINT)
     // =========================================================================
-    const PHONE_PUSH_CONFIG = {
-      ntfyTopic: 'kenfx_xauusd_live_alerts', // Subscribe to this topic in the free ntfy app on iOS/Android
-      enabled: true
-    };
-
-    async function enablePhoneNotifications() {
+    async function enableAppNotifications() {
       if ('serviceWorker' in navigator) {
         try {
-          await navigator.serviceWorker.register('sw.js');
+          await navigator.serviceWorker.register('./sw.js');
         } catch (err) {
-          console.warn('Service worker registration skipped:', err);
+          console.warn('Service worker registration error:', err);
         }
       }
 
       if (!('Notification' in window)) {
-        showToast('Use the ntfy app topic: ' + PHONE_PUSH_CONFIG.ntfyTopic, 'info');
+        showToast('On iPhone/iPad, tap Share > Add to Home Screen first', 'info');
         return;
       }
 
@@ -558,44 +557,29 @@
           btn.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Alerts On';
           lucide.createIcons();
         }
-        showToast('Phone alerts enabled!');
-        sendPhoneNotification('KenFX Alerts Active', 'You will now receive XAUUSD signal notifications.');
+        showToast('KEN XAUUSD notifications enabled!');
+        sendAppNotification('KEN XAUUSD Alerts Active', 'You will receive signal alerts directly from this app.');
       } else {
-        showToast('Allow notifications in phone Settings (or use ntfy app)', 'info');
+        showToast('Enable notifications for KEN XAUUSD in phone Settings', 'info');
       }
     }
 
-    async function sendPhoneNotification(title, body) {
-      // A. Native OS / PWA Notification on this device
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.ready;
-            await reg.showNotification(title, {
-              body,
-              tag: 'kenfx-xauusd-alert',
-              renotify: true
-            });
-          } else {
-            new Notification(title, { body });
-          }
-        } catch (e) {
-          try { new Notification(title, { body }); } catch (_) {}
+    async function sendAppNotification(title, body) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification(title, {
+            body,
+            tag: 'kenfx-xauusd-alert',
+            renotify: true
+          });
+          return;
         }
-      }
-
-      // B. Cross-device push to all subscribed phones via ntfy.sh
-      if (PHONE_PUSH_CONFIG.enabled && PHONE_PUSH_CONFIG.ntfyTopic) {
-        fetch('https://ntfy.sh/' + encodeURIComponent(PHONE_PUSH_CONFIG.ntfyTopic), {
-          method: 'POST',
-          headers: {
-            'Title': title,
-            'Priority': 'high',
-            'Tags': 'chart_with_upwards_trend,bell'
-          },
-          body
-        }).catch(err => console.warn('ntfy push failed:', err));
-      }
+      } catch (e) {}
+      try {
+        new Notification(title, { body });
+      } catch (err) {}
     }
 
     const LIVE_API_CONFIG = {
@@ -690,7 +674,7 @@
     }
 
     function triggerPushNotification(title, body) {
-      sendPhoneNotification(title, body);
+      sendAppNotification(title, body);
       const banner = document.getElementById('pushNotificationBanner');
       document.getElementById('pushBannerTitle').textContent = title;
       document.getElementById('pushBannerBody').textContent = body;
@@ -1414,6 +1398,7 @@
     // INITIALIZATION ON WINDOW LOAD
     // =========================================================================
     window.onload = function () {
+      if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
       lucide.createIcons();
       renderSignals();
       renderHistoryTable();

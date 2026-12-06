@@ -6,7 +6,25 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener('fetch', (event) => {
-  // Pass all live API and page requests directly to the network
-  event.respondWith(fetch(event.request));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length > 0) {
+        return clients[0].focus();
+      }
+      return self.clients.openWindow('./');
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  const data = event.data ? event.data.json() : {};
+  const title = data.title || 'KEN XAUUSD Signal';
+  const options = {
+    body: data.body || 'New XAUUSD update available.',
+    tag: 'kenfx-xauusd-alert',
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });
