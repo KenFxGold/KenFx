@@ -98,6 +98,7 @@
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 </head>
 <body class="min-h-screen flex flex-col bg-obsidian-950 text-slate-100 selection:bg-amber-500/30 selection:text-amber-200">
 
@@ -532,9 +533,38 @@
 
   <script>
     // =========================================================================
+    // PUSH WORKER & VAPID CONFIG
+    // =========================================================================
+    const PUSH_WORKER_URL = "https://kenfx-push.kenxinlim3.workers.dev/";
+    const PUSH_SECRET = "Kenfx82106";
+    const VAPID_PUBLIC_KEY = "BHZI-hl1O-zhf-0_U1hjOZZKswJPuc5BivnC-NL6cc8e32JjW99-9edKL4oPKNC4DoAyQwZhVRijs4IIIEInrpk";
+
+    async function registerFcmDeviceToken() {
+      if (typeof firebase === 'undefined' || !firebase.messaging) return null;
+      try {
+        const messaging = firebase.messaging();
+        const swReg = await navigator.serviceWorker.ready;
+        const fcmToken = await messaging.getToken({
+          vapidKey: VAPID_PUBLIC_KEY,
+          serviceWorkerRegistration: swReg
+        });
+        if (fcmToken && db) {
+          await db.collection('fcmTokens').doc(fcmToken).set({
+            token: fcmToken,
+            platform: navigator.userAgent || 'web',
+            updatedAt: Date.now()
+          }, { merge: true });
+        }
+        return fcmToken;
+      } catch (err) {
+        console.error("FCM token registration failed:", err);
+        return null;
+      }
+    }
+
+    // =========================================================================
     // LIVE XAU/USD MARKET DATA CONFIG (FREE NO-KEY ENDPOINT)
     // =========================================================================
-    
     function syncAlertButtonState() {
       const btn = document.getElementById('enableAlertsBtn');
       if (!btn || !('Notification' in window)) return;
@@ -542,6 +572,7 @@
         btn.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Alerts On';
         btn.classList.add('bg-emerald-500/20', 'border-emerald-400/50');
         if (typeof lucide !== 'undefined') lucide.createIcons();
+        registerFcmDeviceToken();
       } else if (Notification.permission === 'denied') {
         btn.innerHTML = '<i data-lucide="bell-off" class="w-3.5 h-3.5"></i> Alerts Blocked';
         if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -571,6 +602,7 @@
           btn.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Alerts On';
           lucide.createIcons();
         }
+        await registerFcmDeviceToken();
         showToast('KEN XAUUSD notifications enabled!');
         sendAppNotification('KEN XAUUSD Alerts Active', 'You will receive signal alerts directly from this app.');
       } else {
@@ -597,10 +629,10 @@
     }
 
     const LIVE_API_CONFIG = {
-      provider: 'gold_api_free', // 'gold_api_free', 'goldapi', or 'twelvedata'
+      provider: 'gold_api_free',
       apiKey: '',
       symbol: 'XAU',
-      pollIntervalMs: 30000 // 30 seconds
+      pollIntervalMs: 30000
     };
 
     // =========================================================================
@@ -615,6 +647,7 @@
     let pushBannerTimeout = null;
     let signals = [];
     let isInitialLoad = true;
+    const recentPushKeys = new Map();
 
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyAuawLl5BW5Nw7GAxHWFkRtX3kr5jmsA6c",
@@ -633,7 +666,6 @@
       db.collection('signals')
         .orderBy('createdAt', 'desc')
         .onSnapshot((snapshot) => {
-          const previousIds = new Set(signals.map(s => s.docId));
           signals = snapshot.docs.map(doc => ({
             docId: doc.id,
             ...doc.data()
@@ -642,29 +674,6 @@
           if (typeof renderSignals === 'function') renderSignals();
           if (typeof renderHistoryTable === 'function') renderHistoryTable();
           if (typeof updateStatsSummary === 'function') updateStatsSummary();
-
-          if (!isInitialLoad) {
-            snapshot.docChanges().forEach((change) => {
-              if (change.type === 'added' && !previousIds.has(change.doc.id)) {
-                const s = change.doc.data();
-                if (typeof triggerPushNotification === 'function') {
-                  triggerPushNotification(
-                    'NEW XAUUSD ' + (s.direction || '') + ' SIGNAL (' + (s.timeframe || '') + ')',
-                    'Entry: ' + Number(s.entry).toFixed(2) + ' | SL: ' + Number(s.sl).toFixed(2) + ' | TP1: ' + Number(s.tp1).toFixed(2)
-                  );
-                }
-              }
-              if (change.type === 'modified') {
-                const s = change.doc.data();
-                if (s.status && s.status !== 'ACTIVE' && typeof triggerPushNotification === 'function') {
-                  triggerPushNotification(
-                    'XAUUSD ' + (s.direction || '') + ' — ' + s.status.replace('_', ' '),
-                    'Result: ' + (s.closedPips > 0 ? '+' : '') + Number(s.closedPips || 0).toFixed(1) + ' pips'
-                  );
-                }
-              }
-            });
-          }
           isInitialLoad = false;
         }, (err) => {
           console.error('Firestore sync error:', err);
@@ -743,8 +752,15 @@
       document.body.removeChild(textArea);
     }
 
-    function triggerPushNotification(title, body) {
-      sendAppNotification(title, body);
+    async function triggerPushNotification(title, body) {
+      const pushKey = `${title}::${body}`;
+      const now = Date.now();
+      const lastSent = recentPushKeys.get(pushKey) || 0;
+      if (now - lastSent < 8000) {
+        return;
+      }
+      recentPushKeys.set(pushKey, now);
+
       const banner = document.getElementById('pushNotificationBanner');
       document.getElementById('pushBannerTitle').textContent = title;
       document.getElementById('pushBannerBody').textContent = body;
@@ -757,6 +773,20 @@
       pushBannerTimeout = setTimeout(() => {
         dismissPushBanner();
       }, 5500);
+
+      try {
+        await fetch(PUSH_WORKER_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${PUSH_SECRET}`
+          },
+          body: JSON.stringify({ title, body })
+        });
+      } catch (err) {
+        console.error("Push alert failed:", err);
+        sendAppNotification(title, body);
+      }
     }
 
     function dismissPushBanner() {
@@ -1492,27 +1522,28 @@
       setInterval(() => fetchLiveGoldPrice(false), LIVE_API_CONFIG.pollIntervalMs);
       setInterval(updateUtcClock, 1000);
     };
+
     const ADMIN_PASSCODE_HASH = '451d14da1141e9830bba730916a13f1b84d5dd77bfedc08946989be02fd057ff';
 
-async function sha256Hex(text) {
-  const data = new TextEncoder().encode(text);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
 
-async function openAdminPublisher() {
-  const entered = prompt('Enter Admin Publisher passcode:');
-  if (!entered) return;
+    async function openAdminPublisher() {
+      const entered = prompt('Enter Admin Publisher passcode:');
+      if (!entered) return;
 
-  const enteredHash = await sha256Hex(entered.trim());
-  if (enteredHash !== ADMIN_PASSCODE_HASH) {
-    alert('Access denied.');
-    return;
-  }
-  switchRole('admin');
-}
+      const enteredHash = await sha256Hex(entered.trim());
+      if (enteredHash !== ADMIN_PASSCODE_HASH) {
+        alert('Access denied.');
+        return;
+      }
+      switchRole('admin');
+    }
   </script>
 </body>
 </html>
