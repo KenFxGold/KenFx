@@ -654,6 +654,15 @@
                   );
                 }
               }
+              if (change.type === 'modified') {
+                const s = change.doc.data();
+                if (s.status && s.status !== 'ACTIVE' && typeof triggerPushNotification === 'function') {
+                  triggerPushNotification(
+                    'XAUUSD ' + (s.direction || '') + ' — ' + s.status.replace('_', ' '),
+                    'Result: ' + (s.closedPips > 0 ? '+' : '') + Number(s.closedPips || 0).toFixed(1) + ' pips'
+                  );
+                }
+              }
             });
           }
           isInitialLoad = false;
@@ -1014,6 +1023,14 @@
         sig.closedPips = 0.0;
       } else if (newStatus === 'ACTIVE') {
         sig.closedPips = null;
+      }
+
+      if (typeof db !== 'undefined' && db && sig && sig.docId) {
+        db.collection('signals').doc(sig.docId).update({
+          status: sig.status,
+          closedPips: sig.closedPips || 0,
+          updatedAt: Date.now()
+        }).catch((err) => console.error('Status sync failed:', err));
       }
 
       renderSignals();
