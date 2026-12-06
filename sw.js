@@ -19,12 +19,21 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch (e) {
+      data = { body: event.data.text() };
+    }
+  }
+
   const title = data.title || 'KEN XAUUSD Signal';
   const options = {
     body: data.body || 'New XAUUSD update available.',
     tag: 'kenfx-xauusd-alert',
     renotify: true
   };
+
   event.waitUntil(self.registration.showNotification(title, options));
 });
