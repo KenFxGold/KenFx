@@ -284,6 +284,10 @@
 
       <!-- Manual Refresh Live Price Button -->
       <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button onclick="enablePhoneNotifications()" id="enableAlertsBtn" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Enable phone push alerts">
+          <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+          Enable Alerts
+        </button>
         <button onclick="fetchLiveGoldPrice(true)" class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Fetch latest XAU/USD price now">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           Refresh Price
@@ -528,6 +532,72 @@
     // =========================================================================
     // LIVE XAU/USD MARKET DATA CONFIG (FREE NO-KEY ENDPOINT)
     // =========================================================================
+    const PHONE_PUSH_CONFIG = {
+      ntfyTopic: 'kenfx_xauusd_live_alerts', // Subscribe to this topic in the free ntfy app on iOS/Android
+      enabled: true
+    };
+
+    async function enablePhoneNotifications() {
+      if ('serviceWorker' in navigator) {
+        try {
+          await navigator.serviceWorker.register('sw.js');
+        } catch (err) {
+          console.warn('Service worker registration skipped:', err);
+        }
+      }
+
+      if (!('Notification' in window)) {
+        showToast('Use the ntfy app topic: ' + PHONE_PUSH_CONFIG.ntfyTopic, 'info');
+        return;
+      }
+
+      const permission = await Notification.requestPermission();
+      const btn = document.getElementById('enableAlertsBtn');
+      if (permission === 'granted') {
+        if (btn) {
+          btn.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Alerts On';
+          lucide.createIcons();
+        }
+        showToast('Phone alerts enabled!');
+        sendPhoneNotification('KenFX Alerts Active', 'You will now receive XAUUSD signal notifications.');
+      } else {
+        showToast('Allow notifications in phone Settings (or use ntfy app)', 'info');
+      }
+    }
+
+    async function sendPhoneNotification(title, body) {
+      // A. Native OS / PWA Notification on this device
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            await reg.showNotification(title, {
+              body,
+              tag: 'kenfx-xauusd-alert',
+              renotify: true
+            });
+          } else {
+            new Notification(title, { body });
+          }
+        } catch (e) {
+          try { new Notification(title, { body }); } catch (_) {}
+        }
+      }
+
+      // B. Cross-device push to all subscribed phones via ntfy.sh
+      if (PHONE_PUSH_CONFIG.enabled && PHONE_PUSH_CONFIG.ntfyTopic) {
+        fetch('https://ntfy.sh/' + encodeURIComponent(PHONE_PUSH_CONFIG.ntfyTopic), {
+          method: 'POST',
+          headers: {
+            'Title': title,
+            'Priority': 'high',
+            'Tags': 'chart_with_upwards_trend,bell'
+          },
+          body
+        }).catch(err => console.warn('ntfy push failed:', err));
+      }
+    }
+
     const LIVE_API_CONFIG = {
       provider: 'gold_api_free', // 'gold_api_free', 'goldapi', or 'twelvedata'
       apiKey: '',
@@ -620,6 +690,7 @@
     }
 
     function triggerPushNotification(title, body) {
+      sendPhoneNotification(title, body);
       const banner = document.getElementById('pushNotificationBanner');
       document.getElementById('pushBannerTitle').textContent = title;
       document.getElementById('pushBannerBody').textContent = body;
