@@ -534,6 +534,22 @@
     // =========================================================================
     // LIVE XAU/USD MARKET DATA CONFIG (FREE NO-KEY ENDPOINT)
     // =========================================================================
+    
+    function syncAlertButtonState() {
+      const btn = document.getElementById('enableAlertsBtn');
+      if (!btn || !('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
+        btn.innerHTML = '<i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Alerts On';
+        btn.classList.add('bg-emerald-500/20', 'border-emerald-400/50');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      } else if (Notification.permission === 'denied') {
+        btn.innerHTML = '<i data-lucide="bell-off" class="w-3.5 h-3.5"></i> Alerts Blocked';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+    document.addEventListener('DOMContentLoaded', syncAlertButtonState);
+    setTimeout(syncAlertButtonState, 500);
+
     async function enableAppNotifications() {
       if ('serviceWorker' in navigator) {
         try {
